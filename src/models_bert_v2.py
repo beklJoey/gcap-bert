@@ -157,11 +157,7 @@ class GCAPBert(nn.Module):
 
         loss = None
         if labels is not None:
-            main_loss = margin_loss(logits, labels, num_classes=self.num_labels)
-            # Auxiliary loss: force pool_mlp to independently learn sentiment
-            # Inspired by multi-task learning in AC-MIMLLN (Cai et al., 2020)
-            aux_loss  = margin_loss(logits_pool, labels, num_classes=self.num_labels)
-            loss = main_loss + 0.3 * aux_loss
+            loss = margin_loss(logits, labels, num_classes=self.num_labels)
 
         return _Output(loss=loss, logits=logits)
 
