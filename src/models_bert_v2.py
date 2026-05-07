@@ -157,9 +157,7 @@ class GCAPBert(nn.Module):
 
         loss = None
         if labels is not None:
-            # Label smoothing prevents overconfidence, typically +0.005~0.01 F1
-            # Inspired by regularisation techniques in fine-tuning literature
-            loss = F.cross_entropy(logits, labels, label_smoothing=0.1)
+            loss = margin_loss(logits, labels, num_classes=self.num_labels)
 
         return _Output(loss=loss, logits=logits)
 
