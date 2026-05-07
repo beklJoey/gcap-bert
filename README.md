@@ -1,82 +1,47 @@
-[![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/mbjnNZjl)
-# ELEC0141: Deep Learning for Natural Language Processing
+# Does Aspect Conditioning Improve Review Sentiment Classification?
+A Comparative Study on Laptop and Restaurant Reviews.
 
-## Assignment
+## Task definition
+Aspect-Based Sentiment Analysis using SemEval 2014 Task 4 ABSA. Given a review sentence and an aspect term, predict the aspect-level sentiment polarity: negative / neutral / positive.
 
-## 1. General Overview
+## Dataset
+Expected labelled training XML files:
+- `data/raw/semeval/laptop_train.xml`
+- `data/raw/semeval/restaurant_train.xml`
 
-This assignment requires the development of a complete machine learning system addressing a real-world research competition challenge in computer vision.
+This project does not use the downloaded SemEval PhaseA/PhaseB test XML files because those test files do not contain gold polarity labels.
 
-Each student must:
+The pipeline uses only the labelled SemEval training XML files and creates deterministic 80/10/10 train/validation/test splits from all labelled rows.
 
-- Select one public-domain competition (Kaggle or TopCoder).
-- Develop and test a machine learning solution.
-- Propose and validate a clear research hypothesis.
-- Report findings in the format of a TMLR-style conference paper.
+Aspect terms are taken directly from SemEval annotations; they are not manually defined.
 
-The project must demonstrate:
+## How to run
 
-- Sound model design
-- Proper training/validation/testing methodology
-- Experimental analysis and ablation studies
-- Reproducibility
-- Balanced complexity vs performance trade-offs
+```bash
+python main.py
+```
 
-The goal is not to achieve leaderboard dominance, but to demonstrate strong reasoning, engineering design, and experimental validation.
+## Notes
+- If `data/processed/absa_samples_filtered.csv` exists, the pipeline can use the processed fallback.
+- GloVe is optional. If `data/raw/glove/glove.6B.100d.txt` is missing, the LSTM baseline is skipped.
+- The repository uses deterministic seeds and internal held-out splits for reproducibility.
 
----
+## Expected artifacts
+- `artifacts/tables/`
+- `artifacts/figures/`
+- `artifacts/models/`
+- `artifacts/predictions/`
+- `artifacts/logs/run_summary.json`
 
-## 2. Challenge Selection
+## Reproducibility
+- Seeds: 42, 43, 44
+- Fixed internal split strategy: stratified 80/10/10
+- No official SemEval test labels used for model selection or early stopping
+- Aspect conditioning is evaluated by comparing BERT review-only and BERT aspect-concat models
 
-You must select **one competition** from:
+## FAST_MODE
+`FAST_MODE=False` is the default. Final submission should use the full experiment configuration.
 
-- Kaggle (past 3 years recommended)  
-  https://www.kaggle.com/competitions  
-
-- TopCoder challenges  
-  https://www.topcoder.com/challenges?bucket=allPast&tab=details  
-
-### Allowed Task Types (Computer Vision Only)
-
-You must choose one of:
-
-- Image classification
-- Image segmentation
-- Image inpainting / super resolution
-- [Advanced] Conditional generation / multimodality
-- [Advanced] Image generation
-
-⚠ NLP-only competitions are not allowed.
-
-If selecting an **advanced generative project**, you must:
-
-- Justify feasibility
-- Specify dataset size
-- Specify model size
-- Estimate compute requirements
-- Use compact models or parameter-efficient fine-tuning
-- Avoid training large-scale generative models from scratch
-- Get it approved by the team beforehand
-
----
-
-## 3. Research Hypothesis
-
-Your project must be structured around a clearly defined hypothesis, such as:
-
-- Architectural comparison / Inductive bias comparison (e.g., CNNs vs ViT, Attention in Segmentation, etc.)
-- Training Strategies & Meta-Learning (e.g., transfer learning vs training from scratch, data augmentation, regularization, etc.)
-- Objective functions (e.g., auxiliary losses, various training losses, etc.)
-- Label smoothing
-- Class imbalance handling
-- Robustness to noise
-- Ensemble methods
-
-Your experiments must test this hypothesis through empirical evaluation.
-
----
-
-## 4. Constraints
 
 - No paid services.
 - Use only free/public datasets and infrastructure.
