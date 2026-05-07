@@ -58,7 +58,7 @@ class GCAPBert(nn.Module):
         num_labels=3,
         num_heads=8,
         dropout=0.1,
-        alpha_init=0.1,
+        alpha_init=0.0,
     ):
         super().__init__()
         self.bert    = AutoModel.from_pretrained(bert_model_name)
@@ -73,7 +73,10 @@ class GCAPBert(nn.Module):
         self.gate_linear = nn.Linear(hidden * 2, hidden)
         self.cls_head    = nn.Linear(hidden, num_labels)
         self.pool_mlp    = nn.Sequential(
-            nn.Linear(hidden * 3, hidden),
+            nn.Linear(hidden * 3, hidden * 4),
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Linear(hidden * 4, hidden),
             nn.GELU(),
             nn.Dropout(dropout),
             nn.Linear(hidden, num_labels),
