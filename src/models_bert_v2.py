@@ -56,7 +56,7 @@ class GCAPBert(nn.Module):
         self,
         bert_model_name="bert-base-uncased",
         num_labels=3,
-        num_heads=12,
+        num_heads=8,
         dropout=0.1,
         alpha_init=0.0,
     ):
@@ -157,7 +157,9 @@ class GCAPBert(nn.Module):
 
         loss = None
         if labels is not None:
-            loss = margin_loss(logits, labels, num_classes=self.num_labels)
+            # Label smoothing prevents overconfidence, typically +0.005~0.01 F1
+            # Inspired by regularisation techniques in fine-tuning literature
+            loss = F.cross_entropy(logits, labels, label_smoothing=0.1)
 
         return _Output(loss=loss, logits=logits)
 
