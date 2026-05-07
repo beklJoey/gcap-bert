@@ -37,6 +37,7 @@ from src.storage import SQLiteStorage
 from src.features import compute_class_weights
 from src.models_tfidf import train_majority_baseline, train_tfidf_lr
 from src.models_bert import train_bert_model
+from src.models_bert_v2 import train_gcap_bert
 from src.evaluate import (
     evaluate_predictions,
     plot_confusion_matrix,
@@ -224,7 +225,37 @@ def run_training_loop(filtered_df, seeds, data_fractions):
                     f"confusion_matrix_{model_name}_seed{seed}.png",
                 )
                 plot_confusion_matrix(preds, model_name, cm_path)
- 
+
+        # ── Model 5: GCAP-BERT (full data) ───────────────────
+        gcap_model_dir  = os.path.join(models_dir, f"gcap_bert_seed{seed}")
+        gcap_pred_path  = os.path.join(preds_dir,  f"gcap_bert_seed{seed}_test.csv")
+        warmstart_checkpoint = os.path.join(models_dir, f"bert_category_concat_seed{seed}")
+
+        gcap_preds = _load_if_cached(gcap_pred_path, f"gcap_bert seed={seed}")
+        if gcap_preds is None:
+            with timer(f"gcap_bert seed={seed}"):
+                gcap_preds = train_gcap_bert(
+                    train_df_full, val_df, test_df,
+                    gcap_model_dir, gcap_pred_path,
+                    seed=seed, data_fraction=1.0,
+                    class_weights_tensor=cw_tensor,
+                    warmstart_checkpoint=warmstart_checkpoint,
+                )
+
+        gcap_preds["model_name"] = "gcap_bert"
+        gcap_preds["seed"]       = seed
+        all_predictions.append(gcap_preds)
+        all_results.append({
+            "model_name": "gcap_bert", "seed": seed, "data_fraction": 1.0,
+            "metrics": evaluate_predictions(gcap_preds),
+        })
+
+        cm_path = os.path.join(
+            config.ARTIFACTS_DIR, "figures",
+            f"confusion_matrix_gcap_bert_seed{seed}.png",
+        )
+        plot_confusion_matrix(gcap_preds, "gcap_bert", cm_path)
+
         # ── Data fraction ablation ────────────────────────────
         for fraction in data_fractions:
             if fraction == 1.0:
