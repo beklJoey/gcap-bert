@@ -56,7 +56,7 @@ class GCAPBert(nn.Module):
         self,
         bert_model_name="bert-base-uncased",
         num_labels=3,
-        num_heads=8,
+        num_heads=12,
         dropout=0.1,
         alpha_init=0.0,
     ):
@@ -73,10 +73,7 @@ class GCAPBert(nn.Module):
         self.gate_linear = nn.Linear(hidden * 2, hidden)
         self.cls_head    = nn.Linear(hidden, num_labels)
         self.pool_mlp    = nn.Sequential(
-            nn.Linear(hidden * 3, hidden * 4),
-            nn.GELU(),
-            nn.Dropout(dropout),
-            nn.Linear(hidden * 4, hidden),
+            nn.Linear(hidden * 3, hidden),
             nn.GELU(),
             nn.Dropout(dropout),
             nn.Linear(hidden, num_labels),
