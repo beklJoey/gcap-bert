@@ -47,6 +47,7 @@ from src.evaluate import (
 )
 from src.scoring import compute_and_save_scores
 from src.failure_analysis import generate_failure_cases
+from src.visualise import generate_all_figures
  
  
 # ── 1. Startup ───────────────────────────────────────────────
@@ -321,6 +322,9 @@ def post_processing(all_results, all_predictions, test_df):
     # Failure analysis
     combined = pd.concat(all_predictions, ignore_index=True)
     generate_failure_cases(combined)
+
+    # Figures
+    generate_all_figures(all_results, all_predictions)
  
  
 # ── Summary ──────────────────────────────────────────────────
