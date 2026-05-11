@@ -1,132 +1,173 @@
 # Does Aspect Conditioning Improve Review Sentiment Classification?
-A Comparative Study on Laptop and Restaurant Reviews.
+A Comparative Study on the MAMS-ACSA Benchmark
 
-## Task definition
-Aspect-Based Sentiment Analysis using SemEval 2014 Task 4 ABSA. Given a review sentence and an aspect term, predict the aspect-level sentiment polarity: negative / neutral / positive.
+---
+
+## Overview
+
+This project investigates whether conditioning a sentiment classifier on the target aspect category improves prediction accuracy.
+We train and compare five models of increasing sophistication on the **MAMS-ACSA** (Multi-Aspect Multi-Sentence Aspect-Category Sentiment Analysis) dataset, which provides dense aspect-category annotations for restaurant reviews.
+
+The task is **Aspect-Category Sentiment Analysis (ACSA)**: given a review sentence and one of eight predefined aspect categories, predict the sentiment polarity (negative / neutral / positive).
+
+---
 
 ## Dataset
-Expected labelled training XML files:
-- `data/raw/semeval/laptop_train.xml`
-- `data/raw/semeval/restaurant_train.xml`
 
-This project does not use the downloaded SemEval PhaseA/PhaseB test XML files because those test files do not contain gold polarity labels.
+**MAMS-ACSA** — sourced from [siat-nlp/MAMS-for-ABSA](https://github.com/siat-nlp/MAMS-for-ABSA).
 
-The pipeline uses only the labelled SemEval training XML files and creates deterministic 80/10/10 train/validation/test splits from all labelled rows.
+| Split | Expected path |
+|-------|---------------|
+| Train | `data/MAMS-ACSA/raw/train.xml` |
+| Validation | `data/MAMS-ACSA/raw/val.xml` |
+| Test | `data/MAMS-ACSA/raw/test.xml` |
 
-Aspect terms are taken directly from SemEval annotations; they are not manually defined.
+Official splits are used directly; no random re-splitting is applied.
+Each sample is a (sentence, aspect\_category, sentiment) triplet.
+Eight aspect categories are considered: *food, service, staff, price, ambience, menu, place, miscellaneous*.
 
-## How to run
+---
+
+## Models
+
+| # | Name | Description |
+|---|------|-------------|
+| 1 | **Majority baseline** | Always predicts the most frequent training label. |
+| 2 | **TF-IDF + Logistic Regression** | Unigram + bigram bag-of-words on the sentence; class-balanced LR. |
+| 3 | **BERT Sentence-Only** | `bert-base-uncased` fine-tuned on the sentence alone; no aspect information. |
+| 4 | **BERT Category-Concat** | Input formatted as `[CLS] category [SEP] sentence [SEP]`; aspect fed as a prefix. |
+| 5 | **BERT Category-Pooling** | Extends Model 4 with a lightweight category-aware attention pooling head. The mean of category-segment token representations forms a query that attends over sentence-segment tokens via scaled dot-product attention. The weighted pooled vector is concatenated with the `[CLS]` representation and projected to three classes (Linear 1536→3). Inspired by CapsNet (Jiang et al., 2019) and AC-MIMLLN (Cai et al., 2020). |
+| 6 | **GCAP-BERT** | Model 5 architecture warm-started from the Model 4 checkpoint, enabling transfer of category-conditioned representations. |
+
+Models 3–6 share the same tokeniser (`bert-base-uncased`, fast tokeniser), optimizer (AdamW, lr=2e-5), linear warmup schedule (10% of total steps), and class-weighted cross-entropy loss. Early stopping on validation Macro-F1 with patience 2 is applied to all BERT models.
+
+---
+
+## How to Run
 
 ```bash
 python main.py
 ```
 
-## Notes
-- If `data/processed/absa_samples_filtered.csv` exists, the pipeline can use the processed fallback.
-- GloVe is optional. If `data/raw/glove/glove.6B.100d.txt` is missing, the LSTM baseline is skipped.
-- The repository uses deterministic seeds and internal held-out splits for reproducibility.
+No manual intervention is required. The pipeline:
 
-## Expected artifacts
-- `artifacts/tables/`
-- `artifacts/figures/`
-- `artifacts/models/`
-- `artifacts/predictions/`
-- `artifacts/logs/run_summary.json`
+1. Verifies that the MAMS-ACSA XML files are present (exits with an informative error if not).
+2. Parses the XML files and saves a filtered CSV.
+3. Trains all models across three random seeds (42, 43, 44).
+4. Runs a data-fraction ablation at fractions 0.1, 0.5, and 1.0.
+5. Aggregates results, generates all figures, runs the scoring layer, and produces a failure analysis.
+
+**Checkpoint / resume:** If a prediction CSV for a given model and seed already exists in `artifacts/predictions/`, that model is skipped and its predictions are loaded directly. This means an interrupted run can be resumed without re-training completed models.
+
+**Fast mode:** Set `FAST_MODE = True` in `src/config.py` to run only seed 42 and data fraction 1.0 — useful for smoke-testing the pipeline.
+
+---
+
+## Configuration
+
+All hyperparameters and paths are centralised in `src/config.py`.
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `FAST_MODE` | `False` | Reduce seeds and data fractions for quick debugging. |
+| `USE_CLASS_WEIGHTS` | `True` | Weight cross-entropy loss by inverse class frequency. |
+| `USE_SENTIMENT_INIT` | `False` | Warm-start Model 5 classifier from sentiment dictionary (ablation only). |
+| `BERT_EPOCHS` | `3` | Maximum training epochs for all BERT models. |
+| `BERT_LR` | `2e-5` | AdamW learning rate. |
+| `BATCH_SIZE` | `16` | Training and evaluation batch size. |
+| `MAX_LEN` | `128` | Maximum token sequence length. |
+| `SEEDS` | `[42, 43, 44]` | Seeds used in full-run mode. |
+| `DATA_FRACTIONS` | `[0.1, 0.5, 1.0]` | Training data fractions for ablation. |
+
+---
+
+## Output Artifacts
+
+All outputs are written under `artifacts/`.
+
+```
+artifacts/
+├── tables/
+│   ├── main_results_by_seed.csv          # Per-seed Macro-F1, accuracy, per-class F1
+│   ├── main_results_mean_std.csv         # Mean ± std across seeds (main results table)
+│   ├── per_class_f1.csv                  # Per-class breakdown
+│   ├── ablation_category_conditioning.csv
+│   ├── ablation_data_fraction.csv
+│   ├── restaurant_aspect_scores.csv
+│   ├── failure_cases_all.csv
+│   └── failure_cases_selected.csv        # Template for manual qualitative analysis
+├── figures/
+│   ├── model_comparison_macro_f1.png     # Main results bar chart (all models, mean ± std)
+│   ├── bert_variants_ablation.png        # Models 4/5/6 ablation bar chart
+│   ├── confusion_matrix_{model}_seed{n}.png
+│   ├── per_category_f1.png               # Per-category F1: Model 3 vs Model 6
+│   ├── data_fraction_macro_f1.png        # Learning curve ablation
+│   ├── restaurant_aspect_score_example.png
+│   ├── label_distribution_filtered.png
+│   └── category_distribution_filtered.png
+├── models/
+│   └── {model_name}_seed{n}/             # Saved weights and tokenizer per (model, seed)
+├── predictions/
+│   └── {model_name}_seed{n}_test.csv     # Test predictions per (model, seed)
+└── logs/
+    └── run_summary.json                  # Run metadata and artifact index
+```
+
+A local SQLite database is maintained at `data/absa.sqlite3` for structured sample storage.
+
+---
+
+## Project Structure
+
+```
+assignment-new-beklJoey/
+├── main.py                  # Single entry point
+├── src/
+│   ├── config.py            # All constants and hyperparameters
+│   ├── parse_mams.py        # XML → DataFrame parsing
+│   ├── validate.py          # Dataset statistics and filtering
+│   ├── storage.py           # SQLite persistence
+│   ├── datasets.py          # PyTorch Dataset for BERT tokenisation
+│   ├── features.py          # Class weight computation
+│   ├── preprocess.py        # Text preprocessing utilities
+│   ├── models_tfidf.py      # Models 1–2 (Majority, TF-IDF+LR)
+│   ├── models_bert.py       # Models 3–5 (BERT variants)
+│   ├── models_bert_v2.py    # Model 6 (GCAP-BERT)
+│   ├── evaluate.py          # Metrics, aggregation, confusion matrices
+│   ├── scoring.py           # Downstream restaurant aspect scoring layer
+│   ├── failure_analysis.py  # Misclassification collection
+│   └── visualise.py         # All report figures
+├── data/
+│   └── MAMS-ACSA/raw/       # Place train.xml, val.xml, test.xml here
+├── environment.yml
+└── requirements.txt
+```
+
+---
 
 ## Reproducibility
-- Seeds: 42, 43, 44
-- Fixed internal split strategy: stratified 80/10/10
-- No official SemEval test labels used for model selection or early stopping
-- Aspect conditioning is evaluated by comparing BERT review-only and BERT aspect-concat models
 
-## FAST_MODE
-`FAST_MODE=False` is the default. Final submission should use the full experiment configuration.
-
-
-- No paid services.
-- Use only free/public datasets and infrastructure.
-- No external database services.
-  - Spawn a local database if needed.
-  - If remote, it must remain accessible for 2 months after submission.
-- Plain Python only.
-- No notebooks.
-- No Makefiles.
-- Deterministic execution (fixed seeds).
-- No interactive input.
-- All plots saved to disk.
-- Training must be feasible on limited compute.
-
-### AI Usage Disclosure
-
-This assignment follows UCL Category 2 GenAI usage.
-
-- Undeclared GenAI use will be penalised.
-- Reports and code not using GenAI are rewarded.
-- If used, clearly disclose usage in the report.
+- Seeds: 42, 43, 44 (full mode); 42 only (fast mode).
+- Official MAMS-ACSA train/val/test splits are used without modification.
+- All random operations are seeded via `src/utils.set_global_seed`.
+- No paid services or external APIs are used.
+- All plots are saved to disk; no interactive display is required.
 
 ---
 
-## 5. Deliverables
+## Requirements
 
-### Report (80%)
+Install dependencies via conda:
 
-- Max 8 pages (excluding references + optional appendix).
-- Must use TMLR template (provided on Moodle).
-- Must be submitted in PDF format.
-- File naming format:
+```bash
+conda env create -f environment.yml
+conda activate <env_name>
+```
 
-  Report_NLP_25-26_SNXXXXXXXX.pdf
+Or via pip:
 
-- Include:
-  - Student number
-  - GitHub repo URL
-- Do NOT include your name.
+```bash
+pip install -r requirements.txt
+```
 
-### Code (20%)
-
-The repository must:
-
-- Produce all experimental evidence presented in the report.
-- Contain a single entry point: `main.py` located in the root directory.
-- Execute the complete experimental workflow automatically when running:
-
-  ```bash
-  python main.py
-
-- Include `environment.yml` in root.
-- Be fully reproducible.
-- Require no manual intervention.
-
-Autograding will:
-
-1. Install `environment.yml`
-2. Run `python main.py`
-
-Any manual README instructions will be ignored.
-
----
-
-## 6. Marking Scheme
-
-### REPORT — 80%
-
-| Section | Weight |
-|----------|--------|
-| Abstract | 5% |
-| Introduction | 5% |
-| Literature Review | 10% |
-| Model Design & Methodology | 20% |
-| Implementation Details | 20% |
-| Experimental Results, Analysis & Conclusion | 20% |
-
-### CODE — 20%
-
-| Component | Weight |
-|------------|--------|
-| Reproducibility | 7% |
-| Code quality & documentation | 7% |
-| Code organisation | 2.5% |
-| Git & GitHub usage | 2.5% |
-
-Performance alone does not determine marks.  
-Clarity, reasoning, experimental validation, and engineering design matter most.
+Key dependencies: `torch`, `transformers`, `scikit-learn`, `pandas`, `matplotlib`, `seaborn`, `tqdm`.
