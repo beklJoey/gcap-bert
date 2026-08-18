@@ -1,11 +1,1 @@
-{
-  "permissions": {
-    "allow": [
-      "Bash(python -c \"from src.models_bert import train_bert_model; print\\('Import OK'\\)\")",
-      "Bash(python -m py_compile src/models_bert.py)",
-      "Bash(python -m py_compile main.py)",
-      "Bash(python -c \"import ast, sys; src=open\\('main.py','r',encoding='utf-8'\\).read\\(\\); tree=ast.parse\\(src\\); fns=[n.name for n in ast.walk\\(tree\\) if isinstance\\(n, ast.FunctionDef\\)]; print\\('\\\\n'.join\\(fns\\)\\)\")",
-      "Bash(python -m py_compile src/config.py src/models_bert.py)"
-    ]
-  }
-}
+
